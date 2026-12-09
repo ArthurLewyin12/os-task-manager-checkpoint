@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Designing a Simple OS Task Manager</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm; }
+  body { font-family: Georgia, "Times New Roman", serif; font-size: 11pt; line-height: 1.5; color: #1a1a1a; max-width: 760px; margin: 0 auto; }
+  h1 { font-size: 20pt; margin: 0 0 4px; }
+  .subtitle { color: #555; margin: 0 0 18px; }
+  h2 { font-size: 14pt; border-bottom: 1.5px solid #1a1a1a; padding-bottom: 3px; margin: 26px 0 10px; break-after: avoid; }
+  h3 { font-size: 11.5pt; margin: 16px 0 6px; break-after: avoid; }
+  p { margin: 6px 0; }
+  table { border-collapse: collapse; margin: 8px 0 10px; font-size: 10pt; break-inside: avoid; }
+  th, td { border: 1px solid #999; padding: 3px 9px; text-align: center; }
+  th { background: #eee; }
+  td.left, th.left { text-align: left; }
+  .gantt { margin: 8px 0 4px; break-inside: avoid; }
+  .bars { display: flex; border: 1px solid #333; height: 30px; }
+  .bars div { border-right: 1px solid #333; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 10pt; }
+  .bars div:last-child { border-right: none; }
+  .p1 { background: #d9e4ef; } .p2 { background: #efe3cf; } .p3 { background: #dcebd6; }
+  .ticks { position: relative; height: 16px; font-size: 9pt; }
+  .ticks span { position: absolute; transform: translateX(-50%); }
+  .ticks span:first-child { transform: none; }
+  .ticks span:last-child { transform: translateX(-100%); }
+  pre { background: #f4f4f4; border: 1px solid #ccc; padding: 8px 10px; font-size: 9.5pt; line-height: 1.4; break-inside: avoid; font-family: Menlo, Consolas, monospace; }
+  .result { border-left: 3px solid #1a1a1a; padding: 4px 10px; background: #f7f7f7; margin: 10px 0; break-inside: avoid; }
+  .fault { background: #f3d6d2; } .hit { background: #d8ecd3; }
+  ul { margin: 4px 0; padding-left: 22px; }
+  .two { display: flex; gap: 18px; break-inside: avoid; }
+  .two > div { flex: 1; }
+  svg text { font-family: Georgia, serif; font-size: 17px; }
+  .page-break { break-before: page; }
+</style>
+</head>
+<body>
+
+<h1>Designing a Simple OS Task Manager</h1>
+<p class="subtitle">Checkpoint: Introduction to Operating Systems &middot; CPU scheduling, synchronization, memory management and disk scheduling</p>
+
+<p>For each part I did the simulation by hand, then I checked the numbers with small JavaScript simulations (folder <code>simulations/</code> of the repository).</p>
+
+<!-- ========================= PART 1 ========================= -->
+<h2>Part 1: Process Scheduling</h2>
+
+<table>
+  <tr><th>Process</th><th>Arrival time</th><th>Burst time</th></tr>
+  <tr><td>P1</td><td>0</td><td>5</td></tr>
+  <tr><td>P2</td><td>1</td><td>3</td></tr>
+  <tr><td>P3</td><td>2</td><td>1</td></tr>
+</table>
+
+<p>Formulas used: <b>Turnaround = Completion &minus; Arrival</b>, <b>Waiting = Turnaround &minus; Burst</b>, <b>Response = First time on the CPU &minus; Arrival</b>.</p>
+
+<h3>1. FCFS (First-Come, First-Served)</h3>
+<p>The processes run in their order of arrival, and each one keeps the CPU until it finishes: P1, then P2, then P3.</p>
+
+<div class="gantt">
+  <div class="bars">
+    <div class="p1" style="width:55.56%">P1</div>
+    <div class="p2" style="width:33.33%">P2</div>
+    <div class="p3" style="width:11.11%">P3</div>
+  </div>
+  <div class="ticks">
+    <span style="left:0%">0</span><span style="left:55.56%">5</span><span style="left:88.89%">8</span><span style="left:100%">9</span>
+  </div>
+</div>
+
+<table>
+  <tr><th>Process</th><th>Completion</th><th>Turnaround</th><th>Waiting</th><th>Response</th></tr>
+  <tr><td>P1</td><td>5</td><td>5 &minus; 0 = 5</td><td>5 &minus; 5 = 0</td><td>0</td></tr>
+  <tr><td>P2</td><td>8</td><td>8 &minus; 1 = 7</td><td>7 &minus; 3 = 4</td><td>5 &minus; 1 = 4</td></tr>
+  <tr><td>P3</td><td>9</td><td>9 &minus; 2 = 7</td><td>7 &minus; 1 = 6</td><td>8 &minus; 2 = 6</td></tr>
+  <tr><th>Average</th><th></th><th>19 / 3 = 6.33</th><th>10 / 3 = 3.33</th><th>10 / 3 = 3.33</th></tr>
+</table>
+
+<h3>2. Round Robin (quantum = 2)</h3>
+<p>Each process runs at most 2 units, then goes back to the end of the ready queue. Convention: a process that arrives at the same time as another one is preempted enters the queue first.</p>
+
+<div class="gantt">
+  <div class="bars">
+    <div class="p1" style="width:22.22%">P1</div>
+    <div class="p2" style="width:22.22%">P2</div>
+    <div class="p3" style="width:11.11%">P3</div>
+    <div class="p1" style="width:22.22%">P1</div>
+    <div class="p2" style="width:11.11%">P2</div>
+    <div class="p1" style="width:11.11%">P1</div>
+  </div>
+  <div class="ticks">
+    <span style="left:0%">0</span><span style="left:22.22%">2</span><span style="left:44.44%">4</span><span style="left:55.56%">5</span><span style="left:77.78%">7</span><span style="left:88.89%">8</span><span style="left:100%">9</span>
+  </div>
+</div>
+
+
+
+<table>
+  <tr><th>Time</th><th class="left">What happens</th><th class="left">Ready queue after</th></tr>
+  <tr><td>0&ndash;2</td><td class="left">P1 runs 2 units (3 left). P2 arrives at 1, P3 at 2</td><td class="left">P2, P3, P1</td></tr>
+  <tr><td>2&ndash;4</td><td class="left">P2 runs 2 units (1 left)</td><td class="left">P3, P1, P2</td></tr>
+  <tr><td>4&ndash;5</td><td class="left">P3 runs 1 unit and finishes</td><td class="left">P1, P2</td></tr>
+  <tr><td>5&ndash;7</td><td class="left">P1 runs 2 units (1 left)</td><td class="left">P2, P1</td></tr>
+  <tr><td>7&ndash;8</td><td class="left">P2 runs 1 unit and finishes</td><td class="left">P1</td></tr>
+  <tr><td>8&ndash;9</td><td class="left">P1 runs 1 unit and finishes</td><td class="left">empty</td></tr>
+</table>
+
+<table>
+  <tr><th>Process</th><th>Completion</th><th>Turnaround</th><th>Waiting</th><th>Response</th></tr>
+  <tr><td>P1</td><td>9</td><td>9 &minus; 0 = 9</td><td>9 &minus; 5 = 4</td><td>0</td></tr>
+  <tr><td>P2</td><td>8</td><td>8 &minus; 1 = 7</td><td>7 &minus; 3 = 4</td><td>2 &minus; 1 = 1</td></tr>
+  <tr><td>P3</td><td>5</td><td>5 &minus; 2 = 3</td><td>3 &minus; 1 = 2</td><td>4 &minus; 2 = 2</td></tr>
+  <tr><th>Average</th><th></th><th>19 / 3 = 6.33</th><th>10 / 3 = 3.33</th><th>3 / 3 = 1.00</th></tr>
+</table>
+
+<h3>3. Comparison</h3>
+<table>
+  <tr><th class="left">Average</th><th>FCFS</th><th>Round Robin (q = 2)</th></tr>
+  <tr><td class="left">Waiting time</td><td>3.33</td><td>3.33</td></tr>
+  <tr><td class="left">Turnaround time</td><td>6.33</td><td>6.33</td></tr>
+  <tr><td class="left">Response time</td><td>3.33</td><td><b>1.00</b></td></tr>
+</table>
+
+<h3>4. Which algorithm is more responsive?</h3>
+<div class="result">
+<p><b>Round Robin is more responsive.</b> With these 3 processes the average waiting time is the same (3.33) for both algorithms, but the average response time goes from 3.33 to 1.00.</p>
+</div>
+<ul>
+  <li>With FCFS, the short process P3 (burst 1) has to wait until the long process P1 and then P2 are finished: it starts only at time 8, 6 units after its arrival (convoy effect).</li>
+  <li>With Round Robin, the CPU is shared: no process waits more than one round of the queue. P2 starts 1 unit after its arrival, and P3 finishes at time 5 instead of 9 (its turnaround goes from 7 to 3).</li>
+  <li>The price of Round Robin is more context switches (6 slices instead of 3), and P1, the long process, finishes later (9 instead of 5).</li>
+</ul>
+<p>Because every process gets the CPU quickly, Round Robin is the algorithm used for interactive and time-sharing systems, where the user wants a fast reaction.</p>
+
+<!-- ========================= PART 2 ========================= -->
+<h2 class="page-break">Part 2: Process Synchronization</h2>
+
+<h3>1. What could go wrong without synchronization?</h3>
+<p>We expect <code>counter = 200</code> at the end (2 &times; 100). But <code>counter++</code> is not one single operation. The CPU does 3 steps:</p>
+<pre>register = counter      // 1. read
+register = register + 1 // 2. add
+counter  = register     // 3. write</pre>
+<p>The scheduler can switch from P1 to P2 between these steps. Example with <code>counter = 10</code>:</p>
+<table>
+  <tr><th>Step</th><th class="left">P1</th><th class="left">P2</th><th>counter</th></tr>
+  <tr><td>1</td><td class="left">reads counter (10)</td><td></td><td>10</td></tr>
+  <tr><td>2</td><td class="left"><i>preempted</i></td><td class="left">reads counter (10)</td><td>10</td></tr>
+  <tr><td>3</td><td></td><td class="left">adds 1, writes 11</td><td>11</td></tr>
+  <tr><td>4</td><td class="left">adds 1, writes 11</td><td></td><td><b>11</b></td></tr>
+</table>
+<p>Two increments were done but the counter increased by only 1: the update of P2 is lost. This is a <b>race condition</b>: the result depends on the order of execution, so it changes from one run to the other and is often lower than 200. My simulation (<code>simulations/race-condition.js</code>) gave for 10 runs without synchronization: <code>124, 114, 117, 106, 109, 112, 107, 116, 114, 111</code>, never 200.</p>
+<p>The read-add-write of the counter is the <b>critical section</b>: only one process at a time must be inside it.</p>
+
+<h3>2. Suggested mechanism: a mutex</h3>
+<p>I chose a <b>mutex</b> (mutual exclusion lock), because we only need to protect one shared variable, and only one process at a time may be in the critical section. A mutex has 2 operations:</p>
+<ul>
+  <li><code>lock()</code> (acquire): if the mutex is free, the process takes it; if not, the process is blocked until it is released</li>
+  <li><code>unlock()</code> (release): the process frees the mutex and one blocked process can take it</li>
+</ul>
+<p>A binary semaphore initialized to 1 would work the same way (<code>wait()</code> = lock, <code>signal()</code> = unlock).</p>
+
+<h3>3. Pseudocode</h3>
+<pre>shared int   counter = 0
+shared mutex m        // free at the start
+
+process P1:                          process P2:
+  for i from 1 to 100:                 for i from 1 to 100:
+      lock(m)        // entry               lock(m)        // entry
+      counter = counter + 1  // CS          counter = counter + 1  // CS
+      unlock(m)      // exit                unlock(m)      // exit
+  end for                              end for
+
+// the same with a binary semaphore
+semaphore s = 1
+  wait(s)              // s = s - 1, blocks if s &lt; 0
+  counter = counter + 1
+  signal(s)            // s = s + 1, wakes up a blocked process</pre>
+<p>How it respects the requirements of the critical section problem:</p>
+<ul>
+  <li><b>Mutual exclusion</b>: when P1 holds the mutex, P2 is blocked on <code>lock(m)</code>, so the read-add-write is never interrupted by the other process</li>
+  <li><b>Progress</b>: the mutex is released right after the increment, so the other process can enter immediately</li>
+  <li><b>Bounded waiting</b>: each process keeps the mutex only for one increment, so the other one never waits long</li>
+</ul>
+<p>With the mutex, my simulation gave <code>200</code> on all the 10 runs. The lock is placed inside the loop (not around the whole loop) so the two processes can still alternate.</p>
+
+<!-- ========================= PART 3 ========================= -->
+<h2 class="page-break">Part 3: Memory Management</h2>
+<p>Reference string: <b>1, 2, 3, 2, 4, 1, 5</b>, with <b>3 page frames</b>. In the tables, F = page fault (red), H = hit (green).</p>
+
+<h3>1. FIFO (First-In, First-Out)</h3>
+<p>When a frame is needed, the page that was <b>loaded first</b> is replaced.</p>
+<table>
+  <tr><th>Reference</th><th>1</th><th>2</th><th>3</th><th>2</th><th>4</th><th>1</th><th>5</th></tr>
+  <tr><th>Frame 1</th><td>1</td><td>1</td><td>1</td><td>1</td><td><b>4</b></td><td>4</td><td>4</td></tr>
+  <tr><th>Frame 2</th><td></td><td>2</td><td>2</td><td>2</td><td>2</td><td><b>1</b></td><td>1</td></tr>
+  <tr><th>Frame 3</th><td></td><td></td><td>3</td><td>3</td><td>3</td><td>3</td><td><b>5</b></td></tr>
+  <tr><th>Result</th><td class="fault">F</td><td class="fault">F</td><td class="fault">F</td><td class="hit">H</td><td class="fault">F</td><td class="fault">F</td><td class="fault">F</td></tr>
+  <tr><th>Replaced</th><td></td><td></td><td></td><td></td><td>1</td><td>2</td><td>3</td></tr>
+</table>
+<ul>
+  <li>4: the oldest page is 1 (loaded first), so 1 is replaced</li>
+  <li>1: the oldest page is now 2, so 2 is replaced, even if 2 was just used</li>
+  <li>5: the oldest page is 3, so 3 is replaced</li>
+</ul>
+<p><b>FIFO: 6 page faults, 1 hit.</b></p>
+
+<h3>2. LRU (Least Recently Used)</h3>
+<p>When a frame is needed, the page that was <b>not used for the longest time</b> is replaced.</p>
+<table>
+  <tr><th>Reference</th><th>1</th><th>2</th><th>3</th><th>2</th><th>4</th><th>1</th><th>5</th></tr>
+  <tr><th>Frame 1</th><td>1</td><td>1</td><td>1</td><td>1</td><td><b>4</b></td><td>4</td><td>4</td></tr>
+  <tr><th>Frame 2</th><td></td><td>2</td><td>2</td><td>2</td><td>2</td><td>2</td><td><b>5</b></td></tr>
+  <tr><th>Frame 3</th><td></td><td></td><td>3</td><td>3</td><td>3</td><td><b>1</b></td><td>1</td></tr>
+  <tr><th>Result</th><td class="fault">F</td><td class="fault">F</td><td class="fault">F</td><td class="hit">H</td><td class="fault">F</td><td class="fault">F</td><td class="fault">F</td></tr>
+  <tr><th>Replaced</th><td></td><td></td><td></td><td></td><td>1</td><td>3</td><td>2</td></tr>
+</table>
+<ul>
+  <li>4: last uses are 1 (t=1), 3 (t=3), 2 (t=4), so 1 is the least recently used and is replaced</li>
+  <li>1: last uses are 3 (t=3), 2 (t=4), 4 (t=5), so 3 is replaced. LRU keeps 2 because it was used recently, FIFO removed it</li>
+  <li>5: last uses are 2 (t=4), 4 (t=5), 1 (t=6), so 2 is replaced</li>
+</ul>
+<p><b>LRU: 6 page faults, 1 hit.</b></p>
+
+<h3>3. Comparison</h3>
+<table>
+  <tr><th class="left">Algorithm</th><th>Page faults</th><th>Hits</th><th>Fault rate</th></tr>
+  <tr><td class="left">FIFO</td><td>6</td><td>1</td><td>6 / 7 = 86%</td></tr>
+  <tr><td class="left">LRU</td><td>6</td><td>1</td><td>6 / 7 = 86%</td></tr>
+  <tr><td class="left">Optimal (for reference)</td><td>5</td><td>2</td><td>5 / 7 = 71%</td></tr>
+</table>
+<div class="result">
+<p><b>On this reference string, FIFO and LRU have the same number of page faults (6).</b> In general, <b>LRU performs better</b>.</p>
+</div>
+<ul>
+  <li>The first 3 faults are compulsory (the frames are empty at the start), so every algorithm has them. The only hit (page 2) happens before any replacement, so the choice of the algorithm can't change it.</li>
+  <li>After that, the string has 5 different pages for 3 frames, and only page 1 comes back once. The two algorithms make different choices (FIFO removes page 2 that was just used, LRU keeps it), but page 2 is never asked again, so LRU's better choice doesn't give a hit here.</li>
+  <li>LRU uses the past to guess the future: a page used recently will probably be used again soon (locality of reference). Real programs have a lot of locality (loops, functions, local variables), so LRU usually gives fewer faults than FIFO. FIFO only looks at the loading time, so it can remove a page that is used all the time, and it can even have more faults with more frames (Belady's anomaly), which can't happen with LRU.</li>
+  <li>The cost of LRU is that the system must remember when each page was last used (counters or a stack), so it is more complex to implement than FIFO's simple queue.</li>
+  <li>The optimal algorithm (replace the page used the latest in the future) would give 5 faults, but it is impossible in practice because the OS doesn't know the future. It is only used to compare.</li>
+</ul>
+
+<!-- ========================= PART 4 ========================= -->
+<h2 class="page-break">Part 4: Disk Scheduling</h2>
+<p>The head is at track <b>53</b>. Requests in order of arrival: <b>98, 183, 37, 122, 14, 124, 65, 67</b>.</p>
+
+<div class="two">
+<div>
+<h3>1. FCFS</h3>
+<p>The requests are served in their order of arrival.</p>
+<table>
+  <tr><th>From</th><th>To</th><th>Movement</th></tr>
+  <tr><td>53</td><td>98</td><td>45</td></tr>
+  <tr><td>98</td><td>183</td><td>85</td></tr>
+  <tr><td>183</td><td>37</td><td>146</td></tr>
+  <tr><td>37</td><td>122</td><td>85</td></tr>
+  <tr><td>122</td><td>14</td><td>108</td></tr>
+  <tr><td>14</td><td>124</td><td>110</td></tr>
+  <tr><td>124</td><td>65</td><td>59</td></tr>
+  <tr><td>65</td><td>67</td><td>2</td></tr>
+  <tr><th colspan="2">Total</th><th>640</th></tr>
+</table>
+</div>
+<div>
+<h3>2. SSTF</h3>
+<p>The closest request to the current position is served first.</p>
+<table>
+  <tr><th>From</th><th>To</th><th>Movement</th></tr>
+  <tr><td>53</td><td>65</td><td>12</td></tr>
+  <tr><td>65</td><td>67</td><td>2</td></tr>
+  <tr><td>67</td><td>37</td><td>30</td></tr>
+  <tr><td>37</td><td>14</td><td>23</td></tr>
+  <tr><td>14</td><td>98</td><td>84</td></tr>
+  <tr><td>98</td><td>122</td><td>24</td></tr>
+  <tr><td>122</td><td>124</td><td>2</td></tr>
+  <tr><td>124</td><td>183</td><td>59</td></tr>
+  <tr><th colspan="2">Total</th><th>236</th></tr>
+</table>
+</div>
+</div>
+
+<p>SSTF choices: from 67, the closest is 37 (30) and not 98 (31). From 14, all the left side is done, so the head goes to 98.</p>
+
+<h3>Head movement</h3>
+<div class="two">
+<svg viewBox="0 0 570 340" width="100%">
+  <text x="285" y="20" text-anchor="middle" font-weight="bold" style="font-size:21px">FCFS: 640 tracks</text>
+  <line x1="25" y1="50" x2="542" y2="50" stroke="#999"/>
+  <text x="25" y="44" text-anchor="middle" fill="#666">0</text><text x="155" y="44" text-anchor="middle" fill="#666">50</text><text x="285" y="44" text-anchor="middle" fill="#666">100</text><text x="415" y="44" text-anchor="middle" fill="#666">150</text><text x="542.4" y="44" text-anchor="middle" fill="#666">199</text>
+  <polyline fill="none" stroke="#1f4e79" stroke-width="2.2" points="162.8,70 279.8,100 500.8,130 121.2,160 342.2,190 61.4,220 347.40000000000003,250 194,280 199.20000000000002,310"/>
+  <g fill="#1f4e79"><circle cx="162.8" cy="70" r="4"/><circle cx="279.8" cy="100" r="4"/><circle cx="500.8" cy="130" r="4"/><circle cx="121.2" cy="160" r="4"/><circle cx="342.2" cy="190" r="4"/><circle cx="61.4" cy="220" r="4"/><circle cx="347.40000000000003" cy="250" r="4"/><circle cx="194" cy="280" r="4"/><circle cx="199.20000000000002" cy="310" r="4"/></g>
+  <text x="153.8" y="76" text-anchor="end">53</text>
+  <text x="288.8" y="106" text-anchor="start">98</text>
+  <text x="509.8" y="136" text-anchor="start">183</text>
+  <text x="112.2" y="166" text-anchor="end">37</text>
+  <text x="351.2" y="196" text-anchor="start">122</text>
+  <text x="52.4" y="226" text-anchor="end">14</text>
+  <text x="356.40000000000003" y="256" text-anchor="start">124</text>
+  <text x="185" y="286" text-anchor="end">65</text>
+  <text x="208.20000000000002" y="316" text-anchor="start">67</text>
+</svg>
+<svg viewBox="0 0 570 340" width="100%">
+  <text x="285" y="20" text-anchor="middle" font-weight="bold" style="font-size:21px">SSTF: 236 tracks</text>
+  <line x1="25" y1="50" x2="542" y2="50" stroke="#999"/>
+  <text x="25" y="44" text-anchor="middle" fill="#666">0</text><text x="155" y="44" text-anchor="middle" fill="#666">50</text><text x="285" y="44" text-anchor="middle" fill="#666">100</text><text x="415" y="44" text-anchor="middle" fill="#666">150</text><text x="542.4" y="44" text-anchor="middle" fill="#666">199</text>
+  <polyline fill="none" stroke="#7a3b1f" stroke-width="2.2" points="162.8,70 194,100 199.20000000000002,130 121.2,160 61.4,190 279.8,220 342.2,250 347.40000000000003,280 500.8,310"/>
+  <g fill="#7a3b1f"><circle cx="162.8" cy="70" r="4"/><circle cx="194" cy="100" r="4"/><circle cx="199.20000000000002" cy="130" r="4"/><circle cx="121.2" cy="160" r="4"/><circle cx="61.4" cy="190" r="4"/><circle cx="279.8" cy="220" r="4"/><circle cx="342.2" cy="250" r="4"/><circle cx="347.40000000000003" cy="280" r="4"/><circle cx="500.8" cy="310" r="4"/></g>
+  <text x="153.8" y="76" text-anchor="end">53</text>
+  <text x="203" y="106" text-anchor="start">65</text>
+  <text x="208.20000000000002" y="136" text-anchor="start">67</text>
+  <text x="130.2" y="166" text-anchor="start">37</text>
+  <text x="52.4" y="196" text-anchor="end">14</text>
+  <text x="288.8" y="226" text-anchor="start">98</text>
+  <text x="351.2" y="256" text-anchor="start">122</text>
+  <text x="356.40000000000003" y="286" text-anchor="start">124</text>
+  <text x="509.8" y="316" text-anchor="start">183</text>
+</svg>
+</div>
+
+<h3>3. Conclusion</h3>
+<div class="result">
+<p><b>SSTF is more efficient: 236 tracks instead of 640</b>, so 404 tracks less, about 63% less head movement. The average seek per request goes from 640 / 8 = 80 tracks to 236 / 8 = 29.5 tracks.</p>
+</div>
+<ul>
+  <li>FCFS is fair and simple, but the head goes back and forth across the whole disk (183 &rarr; 37 &rarr; 122 &rarr; 14 &rarr; 124), which wastes a lot of time.</li>
+  <li>SSTF serves the close requests together (65, 67, then 37, 14, then 98, 122, 124, 183), so the head moves much less and the throughput is better.</li>
+  <li>The drawback of SSTF is <b>starvation</b>: if new requests keep arriving near the head, a far request (like 183 here, served last) can wait for a very long time. That's why real systems often use SCAN or C-SCAN (the elevator algorithm), which keep a low head movement but guarantee that every request is served.</li>
+</ul>
+
+<h2>Summary</h2>
+<ul>
+  <li><b>CPU scheduling</b>: same average waiting time (3.33), but Round Robin is more responsive (average response 1.00 instead of 3.33).</li>
+  <li><b>Synchronization</b>: without protection, the shared counter loses updates (race condition). A mutex around <code>counter++</code> gives 200 every time.</li>
+  <li><b>Memory</b>: FIFO 6 faults, LRU 6 faults on this string. LRU is better in general because it uses the locality of reference.</li>
+  <li><b>Disk</b>: FCFS 640 tracks, SSTF 236 tracks. SSTF is more efficient but can cause starvation.</li>
+</ul>
+
+</body>
+</html>
